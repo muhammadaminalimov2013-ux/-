@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация — Supabase</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+</head>
+<body>
+    <div class="card">
+        <h1>Регистрация</h1>
+        <p class="subtitle">Создайте аккаунт — данные сохранятся в Supabase</p>
+
+        <div id="alertBox" class="alert"></div>
+
+        <form id="registerForm">
+            <div class="form-group">
+                <label for="fullName">Имя и фамилия</label>
+                <input type="text" id="fullName" placeholder="Например: Али Валиев" required>
+            </div>
+
+            <div class="form-group">
+                <label for="username">Имя пользователя (Username)</label>
+                <input type="text" id="username" placeholder="alivaliyev" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input type="email" id="email" placeholder="ali@example.com" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" placeholder="Минимум 6 символов" minlength="6" required>
+            </div>
+
+            <div class="form-group">
+                <label for="confirmPassword">Повторите пароль</label>
+                <input type="password" id="confirmPassword" placeholder="Повторите пароль" minlength="6" required>
+            </div>
+
+            <button type="submit" id="submitBtn" class="btn">Зарегистрироваться</button>
+        </form>
+
+        <p class="footer-link">
+            Уже есть аккаунт? <a href="login.html">Войти</a>
+        </p>
+    </div>
+
+    <script>
+        const alertBox = document.getElementById("alertBox");
+        const form = document.getElementById("registerForm");
+        const submitBtn = document.getElementById("submitBtn");
+
+        function showAlert(message, type) {
+            alertBox.textContent = message;
+            alertBox.className = "alert show alert-" + type;
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const sb = getSupabaseClient();
+            if (!sb) {
+                showAlert("Сначала укажите SUPABASE_URL и SUPABASE_ANON_KEY в файле config.js.", "error");
+                return;
+            }
+
+            const fullName = document.getElementById("fullName").value.trim();
+            const username = document.getElementById("username").value.trim();
+            const email = document.getElementById("email").value.trim().toLowerCase();
+            const password = document.getElementById("password").value;
+            const confirmPassword = document.getElementById("confirmPassword").value;
+
+            if (password !== confirmPassword) {
+                showAlert("Пароли не совпадают.", "error");
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Сохранение...";
+
+            try {
+                const { data, error } = await sb.auth.signUp({
+                    email,
+                    password,
+                    options: {
+                        data: {
+                            full_name: fullName,
+                            username: username
+                        }
+                    }
+                });
+
+                if (error) {
+                    showAlert("Ошибка: " + error.message, "error");
+                    return;
+                }
+
+                if (data.user) {
+                    const { error: profileError } = await sb
+                        .from("profiles")
+                        .insert([
+                            {
+                                id: data.user.id,
+                                full_name: fullName,
+                                username: username,
+                                email: email
+                            }
+                        ]);
+
+                    if (profileError) {
+                        console.warn("Profile insert warning:", profileError.message);
+                    }
+                }
+
+                showAlert("Регистрация прошла успешно! Теперь войдите в аккаунт.", "success");
+                form.reset();
+                setTimeout(() => {
+                    window.location.href = "login.html";
+                }, 1500);
+            } catch (err) {
+                showAlert("Ошибка сети: " + err.message, "error");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Зарегистрироваться";
+            }
+        });
+    </script>
+</body>
+</html>

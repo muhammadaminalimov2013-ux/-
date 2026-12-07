@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет — Supabase</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+</head>
+<body>
+    <div class="card">
+        <h1 id="welcomeTitle">Загрузка...</h1>
+        <p class="subtitle">Данные загружены из базы Supabase</p>
+
+        <div id="alertBox" class="alert"></div>
+
+        <div class="info-list">
+            <div class="info-item">
+                <span class="info-label">Имя</span>
+                <span class="info-value" id="userFullName">—</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Username</span>
+                <span class="info-value" id="userUsername">—</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Email</span>
+                <span class="info-value" id="userEmail">—</span>
+            </div>
+        </div>
+
+        <button id="logoutBtn" class="btn btn-danger">Выйти</button>
+    </div>
+
+    <script>
+        const sb = getSupabaseClient();
+
+        async function loadUser() {
+            if (!sb) {
+                window.location.href = "login.html";
+                return;
+            }
+
+            const { data: { user }, error } = await sb.auth.getUser();
+            if (error || !user) {
+                window.location.href = "login.html";
+                return;
+            }
+
+            let fullName = user.user_metadata?.full_name || "Пользователь";
+            let username = user.user_metadata?.username || "—";
+            let email = user.email || "—";
+
+            const { data: profile } = await sb
+                .from("profiles")
+                .select("full_name, username, email")
+                .eq("id", user.id)
+                .maybeSingle();
+
+            if (profile) {
+                fullName = profile.full_name || fullName;
+                username = profile.username || username;
+                email = profile.email || email;
+            }
+
+            document.getElementById("welcomeTitle").textContent = "Добро пожаловать, " + fullName + "!";
+            document.getElementById("userFullName").textContent = fullName;
+            document.getElementById("userUsername").textContent = username;
+            document.getElementById("userEmail").textContent = email;
+        }
+
+        document.getElementById("logoutBtn").addEventListener("click", async () => {
+            if (sb) {
+                await sb.auth.signOut();
+            }
+            window.location.href = "login.html";
+        });
+
+        loadUser();
+    </script>
+</body>
+</html>
